@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Weather PWA</title>
+
+<!-- PWA -->
+<meta name="theme-color" content="#1f2a44" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icon.png" />
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial;}
+
+body{
+  background:#0f172a;
+  color:white;
+  overflow:hidden;
+}
+
+/* SPLASH SCREEN */
+#splash{
+  position:fixed;
+  width:100%;height:100%;
+  background:#0f172a;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  z-index:999;
+}
+
+#splash img{
+  width:120px;
+  border-radius:20px;
+  margin-bottom:10px;
+}
+
+/* APP LAYOUT */
+.app{
+  height:100vh;
+  display:flex;
+  flex-direction:column;
+}
+
+/* TOP BAR */
+.topbar{
+  height:60px;
+  background:#111827;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 15px;
+  font-weight:bold;
+}
+
+.install-btn{
+  background:#22c55e;
+  border:none;
+  padding:6px 10px;
+  border-radius:8px;
+  color:white;
+}
+
+/* MAIN */
+.main{
+  flex:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+
+.card{
+  width:90%;
+  max-width:320px;
+  background:rgba(255,255,255,0.08);
+  backdrop-filter:blur(12px);
+  border-radius:20px;
+  padding:20px;
+  text-align:center;
+}
+
+.temp{font-size:48px;margin:10px 0;}
+
+/* BOTTOM NAV */
+.bottom-nav{
+  height:60px;
+  background:#111827;
+  display:flex;
+  justify-content:space-around;
+  align-items:center;
+}
+
+.nav-item{
+  font-size:12px;
+  opacity:0.7;
+}
+
+.nav-item.active{
+  opacity:1;
+  color:#38bdf8;
+}
+
+/* BACKGROUND */
+.bg{
+  position:absolute;
+  width:100%;height:100%;
+  z-index:-1;
+  transition:1s;
+}
+
+.sunny{background:linear-gradient(to top,#fddb92,#1e3a8a);}
+.cloudy{background:linear-gradient(to top,#94a3b8,#1e293b);}
+.rain{background:linear-gradient(to top,#0f172a,#0b1b2b);}
+.storm{background:linear-gradient(to top,#020617,#1e1b4b);}
+.night{background:linear-gradient(to top,#020617,#0f172a);}
+
+body {
+  transition: background 0.5s ease;
+}
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <img src="icon.png" />
+  <h2>Weather App</h2>
+</div>
+
+<div class="bg sunny" id="bg"></div>
+
+<div class="app">
+
+  <div class="topbar">
+    <div>🌦 Weather</div>
+    <button class="install-btn" id="installBtn" style="display:none">Install</button>
+  </div>
+
+  <div class="main">
+    <div class="card">
+      <h3 id="city">Loading...</h3>
+      <div class="temp" id="temp">--°C</div>
+      <p id="cond">---</p>
+    </div>
+  </div>
+
+  <div class="bottom-nav">
+    <div class="nav-item active">Home</div>
+    <div class="nav-item">Forecast</div>
+    <div class="nav-item">Settings</div>
+  </div>
+
+</div>
+
+<script>
+
+  function setBackground(weatherMain, icon) {
+  const body = document.body;
+
+  // Detect day or night from icon (ends with "d" or "n")
+  const isNight = icon.includes("n");
+
+  if (weatherMain === "Clear") {
+    body.style.background = isNight
+      ? "linear-gradient(135deg, #141E30, #243B55)"
+      : "linear-gradient(135deg, #56CCF2, #2F80ED)";
+  }
+
+  else if (weatherMain === "Clouds") {
+    body.style.background = "linear-gradient(135deg, #757F9A, #D7DDE8)";
+  }
+
+  else if (weatherMain === "Rain") {
+    body.style.background = "linear-gradient(135deg, #314755, #26a0da)";
+  }
+
+  else if (weatherMain === "Snow") {
+    body.style.background = "linear-gradient(135deg, #E6DADA, #274046)";
+  }
+
+  else if (weatherMain === "Thunderstorm") {
+    body.style.background = "linear-gradient(135deg, #0f2027, #203a43, #2c5364)";
+  }
+
+  else {
+    body.style.background = "linear-gradient(135deg, #4facfe, #00f2fe)";
+  }
+}
+
+const API = "ec973b085e064763b60b4f69d97b4f5f";
+const bg = document.getElementById("bg");
+
+function setTheme(c){
+  bg.className = "bg " + c;
+}
+
+function updateUI(d){
+  document.getElementById("city").innerText = d.name;
+  document.getElementById("temp").innerText = Math.round(d.main.temp)+"°C";
+  document.getElementById("cond").innerText = d.weather[0].main;
+
+  const w = d.weather[0].main.toLowerCase();
+
+  if(w.includes("rain")) setTheme("rain");
+  else if(w.includes("cloud")) setTheme("cloudy");
+  else if(w.includes("thunder")) setTheme("storm");
+  else if(w.includes("clear")) setTheme("sunny");
+  else setTheme("night");
+}
+
+async function loadWeather(lat,lon){
+  const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${API}&units=metric`;
+  const res = await fetch(url);
+  const data = await res.json();
+  updateUI(data);
+}
+
+navigator.geolocation.getCurrentPosition(pos=>{
+  loadWeather(pos.coords.latitude,pos.coords.longitude);
+});
+
+/* SPLASH */
+setTimeout(()=>{
+  document.getElementById("splash").style.display="none";
+},1500);
+
+/* INSTALL BUTTON */
+let deferredPrompt;
+const btn = document.getElementById("installBtn");
+
+window.addEventListener("beforeinstallprompt", e=>{
+  e.preventDefault();
+  deferredPrompt = e;
+  btn.style.display="block";
+});
+
+btn.addEventListener("click", async ()=>{
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+    deferredPrompt = null;
+  }
+});
+
+/* SERVICE WORKER */
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js');
+}
+</script>
+
+</body>
+</html>
